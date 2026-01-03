@@ -3,12 +3,13 @@ import pypdf
 import re
 import sys
 import csv
+import argparse
 
 def normalize_text(text):
     """Kicseréli a nem törhető szóközöket normál szóközökre."""
     return text.replace('\xa0', ' ')
 
-def extract_table(pdf_path):
+def extract_table(pdf_path, marker, support_purpose, output_stream):
     try:
         reader = pypdf.PdfReader(pdf_path)
     except Exception as e:
@@ -23,24 +24,18 @@ def extract_table(pdf_path):
         if not text:
             continue
         
-        # Normalizálja a whitespace karaktereket
         text = normalize_text(text)
         
-        # A táblázat kezdőpontja bármelyik oldalon lehet
-        marker = "1. melléklet az 1595/2025. (XII. 31.) Korm. határozathoz"
         if not table_started and marker in text:
             table_started = True
-            # A marker előtti szöveget ne dolgozzuk fel ugyanazon az oldalon
             text = text.split(marker, 1)[1]
 
         if table_started:
             full_text += text + "\n"
 
-    writer = csv.writer(sys.stdout)
+    writer = csv.writer(output_stream)
     writer.writerow(["Sorszám", "Önkormányzat", "Támogatás összege", "Támogatás célja"])    
-    support_purpose = "a) alapinfrastruktúra fenntartása, illetve fejlesztése b) közszolgáltatások nyújtása c) településüzemeltetés"
 
-    # Regex - keressük a sorokat, amelyek számmal kezdődnek, jelezve egy potenciális táblázatsort.
     is_table_row = re.compile(r"^\s*\d+\s+[A-ZÁÉÍÓÖŐÚÜŰ]")
     lines = full_text.split('\n')
 
@@ -51,8 +46,6 @@ def extract_table(pdf_path):
             if len(parts) >= 2:
                 index = parts[0]
                 
-                # Megkeressük, hol ér véget az önkormányzat neve és hol kezdődik az összeg
-                # az első teljesen numerikus rész keresésével jobbról.
                 first_numeric_idx = -1
                 for i in range(1, len(parts)):
                     if parts[i].isdigit() and (i + 1 == len(parts) or parts[i+1].isdigit()):
@@ -67,7 +60,35 @@ def extract_table(pdf_path):
                         writer.writerow([index, municipality, amount, support_purpose])
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print(f"Használat: python {sys.argv[0]} <pdf_path>", file=sys.stderr)
-        sys.exit(1)
-    extract_table(sys.argv[1])
+    parser = argparse.ArgumentParser(description="Táblázat kinyerése PDF-ből CSV formátumba.")
+    parser.add_argument("pdf_path", help="A bemeneti PDF fájl elérési útja.")
+    parser.add_argument(
+        "--marker",
+        default="1. melléklet az 1595/2025. (XII. 31.) Korm. határozathoz",
+        help="A táblázat kezdetét jelző szövegrész."
+    )
+    parser.add_argument(
+        "--cel",
+        default="a) alapinfrastruktúra fenntartása, illetve fejlesztése b) közszolgáltatások nyújtása c) településüzemeltetés",
+        help="A 'Támogatás célja' oszlopba írandó szöveg."
+    )
+    parser.add_argument(
+        "--output",
+        help="A kimeneti CSV fájl elérési útja. Ha nincs megadva, a kimenet a szabványos kimenetre íródik."
+    )
+    
+    args = parser.parse_args()
+
+    output_stream = sys.stdout
+    if args.output:
+        try:
+            output_stream = open(args.output, 'w', newline='', encoding='utf-8')
+        except IOError as e:
+            print(f"Hiba a kimeneti fájl megnyitása közben: {e}", file=sys.stderr)
+            sys.exit(1)
+            
+    try:
+        extract_table(args.pdf_path, args.marker, args.cel, output_stream)
+    finally:
+        if args.output:
+            output_stream.close()
