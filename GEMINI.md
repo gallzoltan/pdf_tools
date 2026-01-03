@@ -12,10 +12,10 @@ The primary technologies used are Python and the `pypdf` library for PDF process
 
 ### Prerequisites
 
-The project requires Python 3 and the `pypdf` library. You can install the dependency using pip:
+The project requires Python 3 and the `pypdf` library. You can install the dependency using uv:
 
 ```bash
-pip install pypdf
+uv pip install pypdf
 ```
 
 ### Running the script
@@ -30,7 +30,7 @@ To run the script and save the output to a file, you can now use the `--output` 
 python extract.py imports/MK_25_162_x.pdf --output results/tabla.csv
 ```
 
-If you omit the `--output` argument, the script will print the CSV data to the standard output, just as before.
+If you omit the `--output` argument, the script will print the CSV data to the standard output.
 
 #### Advanced Usage (Customization)
 
@@ -38,7 +38,7 @@ The script's behavior can be customized with the following optional arguments:
 
 *   `--output <fájl_útvonal>`: Specifies the path for the output CSV file.
 *   `--marker "<szöveg>"`: Defines the unique text that marks the beginning of the table in the PDF.
-*   `--cel "<szöveg>"`: Defines the text to be used in the "Támogatás célja" (Purpose of support) column.
+*   `--tablecols "<oszlop1>,<oszlop2>,..."`: Defines the column headers for the output CSV. This is a comma-separated list of column names. The columns "Index" and "Amount" are mandatory. The script will try to fill the columns between "Index" and "Amount" with the text found in the corresponding part of the line.
 
 **Example with custom parameters:**
 
@@ -46,7 +46,7 @@ The script's behavior can be customized with the following optional arguments:
 python extract.py "sajat_bekerites.pdf" \
   --output "eredmenyek/sajat_tablam.csv" \
   --marker "Ez a táblázat kezdete" \
-  --cel "Egyedi támogatási cél"
+  --tablecols "Index,Termék,Mennyiség,Ár"
 ```
 
 
